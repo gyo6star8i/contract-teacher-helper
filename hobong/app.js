@@ -79,6 +79,7 @@
     try {
       const blob = await window.HobongXlsx.exportXlsx(info, last);
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileBase() + '.xlsx'; a.click();
+      $('#saveXlsx').textContent = '저장됨 ✓'; setTimeout(() => { $('#saveXlsx').textContent = '엑셀(.xlsx) 저장'; }, 1500);
     } catch (e) { alert('엑셀 저장 실패: ' + e.message); }
   };
   $('#exportJson').onclick = () => {
@@ -181,7 +182,7 @@
     const t = [`사정호봉 ${last.gradeText} (기산 ${last.base} + 경력 ${last.years}년), 잔여 ${last.rest.m}월 ${last.rest.d}일, 차기승급일 ${last.next ? H.kdate(last.next) : '-'}`,
       ...last.valid.map(v => `${H.kdate(v.s)}~${H.kdate(v.e)} ${v.content}: ${H.fmt(v.period)} × ${v.ratePct}% = ${H.fmt(v.used)}`),
       `환산 총경력 ${H.fmt(last.p14)}, 가감 ${last.adj}년`].join('\n');
-    try { await navigator.clipboard.writeText(t); $('#copy').textContent = '복사됨'; setTimeout(() => $('#copy').textContent = '결과 복사', 1500); } catch (e) { alert(t); }
+    try { await navigator.clipboard.writeText(t); $('#copy').textContent = '복사됨 ✓'; setTimeout(() => $('#copy').textContent = '결과 복사', 1500); } catch (e) { alert(t); }
   };
 
   /* ---------- 이미지 입력 ---------- */
