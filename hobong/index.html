@@ -36,6 +36,7 @@ table{border-collapse:collapse;width:100%}
 #careers .x{font-size:11.5px;color:var(--sub);margin-top:2px}
 .drop{border:2px dashed #9db6dd;border-radius:10px;padding:18px;text-align:center;background:#f7faff;cursor:pointer}
 .drop.on{background:var(--pri2)}
+.cardbox{border:1px solid #cfe0f7;background:#f4f8fe;border-radius:10px;padding:12px 14px;margin-bottom:12px}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .thumbs div{position:relative}
 .thumbs img{height:90px;border:1px solid var(--line);border-radius:6px}
@@ -81,7 +82,7 @@ footer{max-width:1180px;margin:0 auto;padding:4px 16px 30px;color:var(--sub);fon
   <h2><span class="n">1</span>기본 정보</h2>
   <div class="grid">
     <label class="f">호봉획정 사유
-      <select id="reason"><option>초임 호봉획정</option><option>호봉재획정</option><option>호봉정정</option><option>계약제 교원 임용</option></select></label>
+      <select id="reason"><option>초임 호봉획정</option><option>호봉재획정</option><option>호봉재획정(복직)</option><option>호봉정정</option><option>계약제 교원 임용</option></select></label>
     <label class="f">호봉획정(승급)일 <input type="date" id="date"></label>
     <label class="f">소속 <input id="org" placeholder="○○초등학교"></label>
     <label class="f">성명 <input id="name" placeholder="홍길동"></label>
@@ -112,7 +113,16 @@ footer{max-width:1180px;margin:0 auto;padding:4px 16px 30px;color:var(--sub);fon
 </section>
 
 <section class="card">
-  <h2><span class="n">2</span>경력증명서 캡처 인식 <span class="hint" style="font-weight:400">(선택)</span></h2>
+  <h2><span class="n">2</span>경력 불러오기 <span class="hint" style="font-weight:400">(선택) 인사기록카드 파일 · 캡처 인식 · 엑셀 붙여넣기</span></h2>
+  <div class="cardbox">
+    <b>정규 교원 복직·재획정 — 인사기록카드 경력(발령사항) 파일</b>
+    <div class="row" style="margin:8px 0 4px">
+      <button id="cardBtn" type="button">인사기록카드 경력 파일 불러오기 (.xlsx·.csv)</button>
+      <input type="file" id="cardFile" accept=".xlsx,.csv,.xls" hidden>
+      <label class="chk"><input type="checkbox" id="childOneHalf"> 육아휴직 자녀별 1년 6개월 산입 특례 해당</label>
+    </div>
+    <p class="hint" style="margin:4px 0 0">NEIS 인사기록카드 경력(발령사항)에서 내려받은 엑셀을 올리거나 표를 복사해 이 화면에 붙여 넣으세요. <b>① 기본 정보의 호봉획정일(복직일)을 먼저 입력</b>하면, 신규채용일부터 획정일 전날까지를 교원 경력으로 만들고 휴직은 공무원보수규정 제15조에 따라 산입·불산입으로 나눕니다(육아휴직 자녀별 최초 1년, 셋째 이후 전 기간, 공무상 질병·병역·고용·노조전임 전 기간, 가족돌봄 90일, 그 밖의 휴직·직위해제 불산입). 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않습니다.<br>신규 임용 전 경력(군 복무·기간제 등)은 아래 캡처 인식이나 직접 입력으로 더하세요.</p>
+  </div>
   <div class="drop" id="drop">
     <b>여기를 눌러 이미지 선택</b> · 끌어다 놓기 · <b>Ctrl+V</b>로 캡처 붙여넣기<br>
     <span class="hint">경력증명서·인사기록카드·병적증명서·기존 호봉획정표 캡처(PNG·JPG) 또는 PDF. 여러 장 가능<br>엑셀 호봉획정표의 경력 칸(부터~비고)을 <b>셀째로 복사(Ctrl+C) 후 이 화면에 Ctrl+V</b>하면 AI 없이 바로 읽습니다.</span>
@@ -140,7 +150,8 @@ footer{max-width:1180px;margin:0 auto;padding:4px 16px 30px;color:var(--sub);fon
   <div id="candWrap" style="display:none;margin-top:10px">
     <b>인식 결과 — 확인 후 추가하세요</b>
     <div class="tw"><table class="cand" id="cand"></table></div>
-    <div class="row" style="margin-top:8px"><button id="addCand" type="button">선택한 경력 표에 추가</button></div>
+    <div class="row" style="margin-top:8px"><button id="addCand" type="button">선택한 경력 표에 추가</button>
+      <label class="chk" id="replWrap" style="display:none"><input type="checkbox" id="replace" checked> 인사기록카드 기간과 겹치는 기존 경력 줄은 지우고 넣기</label></div>
   </div>
 </section>
 
@@ -174,6 +185,8 @@ footer{max-width:1180px;margin:0 auto;padding:4px 16px 30px;color:var(--sub);fon
     <p><b>사정호봉 = 기산호봉(별표25) + [환산 경력연수(별표22) + 가감년수(별표23)]의 년수</b>, 1년 미만은 잔여기간으로 차기승급에 산입합니다(공무원보수규정 제8조, 별표15).<br>
     경력기간은 시작일·종료일을 모두 넣어 년·월·일로 세고(민법 제160조 방식), 환산할 때는 1년 = 12월, 1월 = 30일로 바꾸어 환산율을 곱한 뒤 1일 미만을 버립니다.<br>
     차기승급일은 잔여기간에 획정일 이후 근무를 더해 1년이 되는 날이 속한 달의 다음 달 1일(그날이 1일이면 그날)입니다. 교원 봉급표 최고 호봉은 40호봉이며 초과분은 근속가봉입니다.</p></details>
+  <details><summary>휴직 기간의 승급기간 산입(공무원보수규정 제14조·제15조)</summary>
+    <p>휴직·직위해제·징계 기간은 원칙적으로 승급기간에 넣지 않습니다(제14조). 다만 공무상 질병·부상 휴직(제14조①1), 병역 등 법정의무 휴직(제15조1), 고용휴직·외국유학 휴직(제15조4), 노동조합 전임 휴직(제15조5)은 전 기간을 넣고, 육아휴직은 자녀 1명당 최초 1년(「공무원수당 등에 관한 규정」 제11조의3⑦ 해당 시 1년 6개월)만 넣되 셋째 이후 자녀는 전 기간을 넣습니다(제15조6). 가족돌봄휴직은 최초 90일만 넣습니다(제15조6의2). 복직명령에 따라 복직된 경우의 휴직기간은 넣지 않습니다(제15조 단서).</p></details>
   <details><summary>[별표 25] 기산호봉표</summary><div id="lawCert"></div></details>
   <details><summary>[별표 23] 총수학연수 가감 산정표</summary>
     <p>(총수학연수 − 16) + 가산연수. 가산연수: 일반 교원 중 수학연한 2년 이상 사범계(교육계 학과 포함) 졸업 1년 / 특수학교·특수학급·특수교육지원센터 근무 교원 중 특수학교 자격 소지자는 사범계 2년, 1~2년 사범계 양성기관 수료 1년, 비사범계 1년. 공무원 등으로 근무한 기간 중 대학(통학 가능 야간대학 제외) 졸업은 학력으로 인정하지 않습니다. 같은 수준 학교를 2개 이상 졸업하면 1개 외의 수학연수는 80%(별표22 비고2) — 경력 표에 "직접 입력 80%"로 넣으세요.</p></details>
@@ -185,9 +198,10 @@ footer{max-width:1180px;margin:0 auto;padding:4px 16px 30px;color:var(--sub);fon
 
 <div id="printArea"></div>
 <script src="../vendor/jszip.min.js"></script>
-<script src="engine.js?v=12"></script>
-<script src="ocr.js?v=12"></script>
-<script src="xlsx.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="engine.js?v=13"></script>
+<script src="ocr.js?v=13"></script>
+<script src="xlsx.js?v=13"></script>
+<script src="card.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

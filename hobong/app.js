@@ -198,15 +198,26 @@
   $('#file').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
   ['dragover', 'dragenter'].forEach(t => $('#drop').addEventListener(t, e => { e.preventDefault(); $('#drop').classList.add('on'); }));
   ['dragleave', 'drop'].forEach(t => $('#drop').addEventListener(t, e => { e.preventDefault(); $('#drop').classList.remove('on'); }));
-  $('#drop').addEventListener('drop', e => addFiles(e.dataTransfer.files));
+  $('#drop').addEventListener('drop', e => {
+    const fs = [...e.dataTransfer.files];
+    const card = fs.find(f => /\.(xlsx|xls|csv)$/i.test(f.name));
+    if (card) loadCardFile(card);
+    addFiles(fs.filter(f => f !== card));
+  });
   document.addEventListener('paste', e => {
     // 엑셀·한글에서 복사한 호봉획정표 경력 부분(글자) → 바로 후보로
     const tag = (e.target && e.target.tagName) || '';
     const txt = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+    if (!(tag === 'INPUT' || tag === 'TEXTAREA') && window.HobongCard && HobongCard.looksLikeCard(HobongCard.textRows(txt))) {
+      e.preventDefault();
+      try { const res = HobongCard.fromText(txt, cardOpts()); if (res) loadCard(res, '붙여 넣은 인사기록카드 표'); }
+      catch (err) { $('#status').textContent = '오류: ' + err.message; $('#status').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return;
+    }
     const tbl = tag === 'INPUT' || tag === 'TEXTAREA' ? [] : O.parseTable(txt);
     if (tbl.length) {
       e.preventDefault();
-      cands = tbl.map(c => ({ ...blank(), ...c }));
+      cands = tbl.map(c => ({ ...blank(), ...c })); candSource = '';
       showCands();
       $('#status').textContent = `복사한 표에서 경력 ${tbl.length}건을 읽었습니다(AI 사용 안 함). 확인 후 추가하세요.`;
       $('#candWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -229,6 +240,25 @@
   $('#saveKey').onchange = rememberKey;
 
   let cands = [];
+  let candSource = '', cardSpans = [];
+  /* ---------- 인사기록카드 경력(발령사항) ---------- */
+  const cardOpts = () => ({ until: $('#date').value, childOneHalf: $('#childOneHalf').checked });
+  function loadCard(res, from) {
+    cands = res.rows.map(c => ({ ...blank(), ...c }));
+    candSource = 'card'; cardSpans = res.spans;
+    if (/초임|계약제/.test($('#reason').value)) $('#reason').value = '호봉재획정(복직)';
+    showCands();
+    const n = res.rows.length, lv = res.rows.filter(r => /leave/.test(r.kind)).length;
+    $('#status').textContent = `${from}에서 발령 ${res.events.length}건을 읽어 경력 ${n}줄(재직 ${n - lv}, 휴직 ${lv})로 정리했습니다. 확인 후 추가하세요.` + (res.warn.length ? '\n· ' + res.warn.join('\n· ') : '');
+    $('#candWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  async function loadCardFile(f) {
+    try { loadCard(await HobongCard.fromFile(f, cardOpts()), `"${f.name}"`); }
+    catch (err) { $('#status').textContent = '오류: ' + err.message; $('#status').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
+  $('#cardBtn').onclick = () => $('#cardFile').click();
+  $('#cardFile').onchange = e => { const f = e.target.files[0]; if (f) loadCardFile(f); e.target.value = ''; };
+  $('#childOneHalf').onchange = () => { if (candSource === 'card') $('#status').textContent = '특례 설정을 바꿨습니다. 파일을 다시 불러오면 반영됩니다.'; };
   $('#runOcr').onclick = async () => {
     const btn = $('#runOcr'); btn.disabled = true;
     $('#status').textContent = '인식 중…';
@@ -238,7 +268,7 @@
       let res;
       if (mode === 'ai') { rememberKey(); res = await O.gemini(images, $('#apiKey').value.trim(), $('#model').value.trim(), st => { base = st; $('#status').textContent = st; }); }
       else { const t = await O.tesseract(images, st => { base = 'OCR: ' + st; $('#status').textContent = base; }); res = t.rows; if (!res.length) $('#status').textContent = '날짜 기간을 찾지 못했습니다. 인식된 글자:\n' + t.text.slice(0, 600); }
-      cands = res.map(c => ({ ...blank(), ...c }));
+      cands = res.map(c => ({ ...blank(), ...c })); candSource = '';
       showCands();
       if (res.length) $('#status').textContent = `경력 ${res.length}건을 찾았습니다${mode === 'ai' && O.gemini.last ? ` (${O.gemini.last.model}, ${O.gemini.last.time})` : ''}. 날짜·구분을 확인하고 추가하세요.`;
     } catch (e) { $('#status').textContent = '오류: ' + e.message + (mode === 'ai' ? '\n(키·모델명을 확인하거나 "브라우저 OCR"을 써 보세요.)' : ''); }
@@ -247,6 +277,7 @@
   };
   function showCands() {
     $('#candWrap').style.display = cands.length ? '' : 'none';
+    $('#replWrap').style.display = candSource === 'card' ? '' : 'none';
     $('#cand').innerHTML = '<tr><th></th><th>부터</th><th>까지</th><th>경력내용</th><th>추정 구분</th><th>환산율</th><th>주당/총 시간</th><th>비고</th></tr>' +
       cands.map((c, i) => `<tr><td><input type="checkbox" data-ci="${i}" checked></td><td>${esc(c.start)}</td><td>${esc(c.end) || '<b style="color:var(--bad)">비어 있음</b>'}</td><td>${esc(c.content)}</td><td>${esc((H.KIND[c.kind] || {}).label)}</td><td>${c.rate !== '' && c.rate != null ? esc(c.rate) + '%' : ''}</td><td>${esc([c.weekly, c.totalHours].filter(Boolean).join(' / '))}</td><td>${esc(c.note)}</td></tr>`).join('');
   }
@@ -264,10 +295,16 @@
       if (def != null && Number(c.rate) === def) c.rate = '';
       else if (def != null) { c.kind = 'custom'; }
     });
+    let removed = 0;
+    if (candSource === 'card' && $('#replace').checked) {
+      const before = rows.length;
+      rows = rows.filter(r => !(r.start && r.end && cardSpans.some(sp => H.D(r.start) <= sp.e && H.D(r.end) >= sp.s)));
+      removed = before - rows.length;
+    }
     rows = rows.concat(sel.map(c => ({ ...c, end: c.end || $('#date').value ? (c.end || H.iso(H.addDays(H.D($('#date').value), -1))) : '' })))
       .sort((a, b) => String(a.start).localeCompare(String(b.start)));
     $('#candWrap').style.display = 'none';
-    $('#status').textContent = `${sel.length}건을 경력 표에 추가했습니다. 경력 구분·환산율을 확인하세요.`;
+    $('#status').textContent = `${sel.length}건을 경력 표에 추가했습니다${removed ? ` (겹치던 기존 ${removed}줄은 지움)` : ''}. 경력 구분·환산율을 확인하세요.`;
     renderRows();
     $('#careers').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
