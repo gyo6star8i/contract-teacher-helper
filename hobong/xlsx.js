@@ -130,13 +130,24 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
     const T = last + 1;
     sh.merge(`A${T}:C${T}`, S.head).set(`A${T}`, { v: '(13)계' });
     sh.set(`L${T}`, { f: `SUM(L${first}:L${last})`, v: H.toD(r.p13), s: S.plain });
-    sh.set(`M${T}`, { f: `SUM(M${first}:M${last})`, v: H.toD(r.p14), s: S.plain });
+    sh.set(`M${T}`, { f: `SUM(M${first}:M${last})`, v: H.toD(r.p14row || r.p14), s: S.plain });
     sh.set(`D${T}`, { f: `INT(L${T}/360)`, v: r.p13.y, s: S.head }); sh.set(`E${T}`, { f: `INT(MOD(L${T},360)/30)`, v: r.p13.m, s: S.head }); sh.set(`F${T}`, { f: `MOD(L${T},30)`, v: r.p13.d, s: S.head });
     sh.set(`G${T}`, { s: S.head });
-    sh.set(`H${T}`, { f: `INT(M${T}/360)`, v: r.p14.y, s: S.head }); sh.set(`I${T}`, { f: `INT(MOD(M${T},360)/30)`, v: r.p14.m, s: S.head }); sh.set(`J${T}`, { f: `MOD(M${T},30)`, v: r.p14.d, s: S.head });
+    const pr = r.p14row || r.p14;
+    sh.set(`H${T}`, { f: `INT(M${T}/360)`, v: pr.y, s: S.head }); sh.set(`I${T}`, { f: `INT(MOD(M${T},360)/30)`, v: pr.m, s: S.head }); sh.set(`J${T}`, { f: `MOD(M${T},30)`, v: pr.d, s: S.head });
     sh.set(`K${T}`, { s: S.head });
 
-    const Hh = T + 2, V = T + 3, B0 = T + 5;
+    // 조정 환산경력: 이어진 같은 환산율 경력을 한 기간으로 통산(역에 의한 계산)한 값
+    let TOT = `M${T}`, A1 = T;
+    if (r.adjusted) {
+      A1 = T + 1;
+      sh.merge(`A${A1}:G${A1}`, S.head).set(`A${A1}`, { v: '조정 환산경력(이어진 같은 환산율 경력 통산, 역에 의한 계산)' });
+      sh.set(`M${A1}`, { v: H.toD(r.p14), s: S.plain });
+      sh.set(`H${A1}`, { f: `INT(M${A1}/360)`, v: r.p14.y, s: S.head }); sh.set(`I${A1}`, { f: `INT(MOD(M${A1},360)/30)`, v: r.p14.m, s: S.head }); sh.set(`J${A1}`, { f: `MOD(M${A1},30)`, v: r.p14.d, s: S.head });
+      sh.set(`K${A1}`, { v: `줄별 합 대비 ${H.toD(r.p14) - H.toD(r.p14row) > 0 ? '+' : ''}${H.toD(r.p14) - H.toD(r.p14row)}일`, s: S.txt });
+      TOT = `M${A1}`;
+    }
+    const Hh = A1 + 2, V = A1 + 3, B0 = A1 + 5;
     sh.merge(`A${Hh}:B${Hh}`, S.head).set(`A${Hh}`, { v: '(14)환산\n총경력년수' });
     sh.set(`C${Hh}`, { v: '(15)가감\n년수', s: S.head });
     sh.merge(`D${Hh}:F${Hh}`, S.head).set(`D${Hh}`, { v: '(16)호봉\n획정경력년수' });
@@ -144,10 +155,10 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
     sh.merge(`H${Hh}:J${Hh}`, S.head).set(`H${Hh}`, { v: '※호봉\n획정(승급)일' });
     sh.set(`K${Hh}`, { v: '(18)사정호봉에\n요하는 경력년수', s: S.head }); sh.heights[Hh] = 30;
     const ymdTxt = c => `INT(${c}/360)&"년 "&INT(MOD(${c},360)/30)&"월 "&MOD(${c},30)&"일"`;
-    sh.merge(`A${V}:B${V}`, S.txt).set(`A${V}`, { f: ymdTxt(`M${T}`), v: H.fmt(r.p14) });
+    sh.merge(`A${V}:B${V}`, S.txt).set(`A${V}`, { f: ymdTxt(TOT), v: H.fmt(r.p14) });
     sh.set(`C${V}`, { v: r.adj, s: S.numIn });
     const d16 = H.toD(r.p14) + r.adj * 360;
-    sh.set(`L${V}`, { f: `M${T}+C${V}*360`, v: d16, s: S.plain });
+    sh.set(`L${V}`, { f: `${TOT}+C${V}*360`, v: d16, s: S.plain });
     sh.merge(`D${V}:F${V}`, S.txt).set(`D${V}`, { f: ymdTxt(`L${V}`), v: `${r.p16.y}년 ${r.p16.m}월 ${r.p16.d}일` });
     const capF = `IF(UPPER(F${B0})="Y",14,999)`;
     sh.set(`G${V}`, { f: `MAX(1,MIN(${capF},C${B0}+INT(L${V}/360)))`, v: r.grade, s: S.grade });

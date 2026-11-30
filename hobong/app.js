@@ -63,7 +63,7 @@
   };
 
   /* ---------- 입력 저장/불러오기 (파일로만, 브라우저 저장 안 함) ---------- */
-  const formIds = ['reason', 'date', 'org', 'name', 'cert', 'pos', 'curGrade', 'edu', 'sabeom', 'special', 'sabeomShort', 'extraAdj', 'limit14', 'pre97', 'wPos', 'wName', 'cPos', 'cName'];
+  const formIds = ['reason', 'date', 'org', 'name', 'cert', 'pos', 'curGrade', 'edu', 'sabeom', 'special', 'sabeomShort', 'extraAdj', 'limit14', 'pre97', 'merge', 'wPos', 'wName', 'cPos', 'cName'];
   const getState = () => ({ v: 1, form: Object.fromEntries(formIds.map(id => [id, $('#' + id).type === 'checkbox' ? $('#' + id).checked : $('#' + id).value])), rows });
   function applyState(d) {
     formIds.forEach(id => { if (d.form && id in d.form) { const el = $('#' + id); if (el.type === 'checkbox') el.checked = !!d.form[id]; else el.value = d.form[id]; } });
@@ -108,7 +108,7 @@
     const inp = {
       rows, base: cert[1], eduYears: +$('#edu').value, sabeom: $('#sabeom').checked, special: $('#special').checked,
       sabeomShort: $('#sabeomShort').checked, extraAdj: $('#extraAdj').value, date: $('#date').value,
-      pre97: $('#pre97').checked, limit14: $('#limit14').checked, contract: $('#reason').value === '계약제 교원 임용',
+      pre97: $('#pre97').checked, merge: $('#merge').checked, limit14: $('#limit14').checked, contract: $('#reason').value === '계약제 교원 임용',
     };
     const r = last = H.calc(inp);
     $('#eduWhy').textContent = `총수학연수 ${inp.eduYears}년 − 16 = ${r.edu.base}년${r.edu.add ? ` + 가산 ${r.edu.add}년(${r.edu.why})` : ''}${r.extra ? ` + 추가 ${r.extra}년` : ''} → 가감 ${r.adj >= 0 ? '+' : ''}${r.adj}년`;
@@ -150,7 +150,7 @@
     <table class="pf" style="margin-top:6px"><tr><th colspan="2">(7) 경력기간</th><th rowspan="2">(8) 경력내용</th><th colspan="3">(9) 경력년수</th><th rowspan="2">(10)<br>환산율</th><th colspan="3">(11) 환산년수</th><th rowspan="2">(12) 비고</th></tr>
     <tr><th>부터</th><th>까지</th><th>년</th><th>월</th><th>일</th><th>년</th><th>월</th><th>일</th></tr>
     ${trs}${'<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(pad)}
-    <tr><th colspan="3">(13) 계</th><td class="c">${r.p13.y}</td><td class="c">${r.p13.m}</td><td class="c">${r.p13.d}</td><td></td><td class="c">${r.p14.y}</td><td class="c">${r.p14.m}</td><td class="c">${r.p14.d}</td><td></td></tr></table>
+    <tr><th colspan="3">(13) 계</th><td class="c">${r.p13.y}</td><td class="c">${r.p13.m}</td><td class="c">${r.p13.d}</td><td></td><td class="c">${r.p14row.y}</td><td class="c">${r.p14row.m}</td><td class="c">${r.p14row.d}</td><td></td></tr>${r.adjusted ? `<tr><th colspan="7">조정 환산경력(이어진 같은 환산율 경력 통산, 역에 의한 계산)</th><td class="c"><b>${r.p14.y}</b></td><td class="c"><b>${r.p14.m}</b></td><td class="c"><b>${r.p14.d}</b></td><td></td></tr>` : ''}</table>
     <table class="pf" style="margin-top:6px"><tr><th>(14) 환산<br>총경력년수</th><th>(15) 가감<br>년수</th><th>(16) 호봉획정<br>경력년수</th><th>(17)<br>사정호봉</th><th>호봉획정<br>(승급)일</th><th>(18) 사정호봉에<br>요하는 경력년수</th></tr>
     <tr><td class="c">${H.fmt(r.p14)}</td><td class="c">${r.adj}년</td><td class="c">${r.years}년 ${r.rest.m}월 ${r.rest.d}일</td><td class="c"><b>${esc(r.gradeText)}</b></td><td class="c">${H.kdate(r.at)}</td><td class="c">${r.grade - r.base}년</td></tr></table>
     <table class="pf" style="margin-top:6px"><tr><th style="width:18%">잔여월수</th><td>${r.rest.m}월 ${r.rest.d}일</td><th style="width:18%">차기승급일</th><td>${esc(nextTxt)}</td></tr>

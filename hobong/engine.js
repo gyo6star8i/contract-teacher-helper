@@ -190,6 +190,22 @@
     valid.forEach(r => { r.period = ymd(r.s, r.e); r.usedD = 0; rawD += toD(r.period); });
     segs.forEach(sg => { const t = Math.floor(toD(ymd(sg.s, sg.e)) * sg.row.factor + 1e-9); sg.row.usedD += t; totD += t; });
     valid.forEach(r => { r.used = fromD(r.usedD); r.ratePct = Math.round(r.factor * 1000) / 10; });
+    // 연속 기간 통산(조정 환산경력): 끊김 없이 이어진 같은 환산율의 경력(재직+산입 휴직 등)은
+    // 한 기간으로 보아 역(曆)에 의해 계산(민법 제160조, 공무원보수 등의 업무지침) — 줄별 합산과 며칠 차이 날 수 있음
+    const runs = [];
+    segs.forEach(sg => {
+      const lr = runs[runs.length - 1];
+      if (lr && diffDays(lr.e, sg.s) === 1 && Math.abs(lr.factor - sg.row.factor) < 1e-9) { lr.e = sg.e; lr.rows.add(sg.row); }
+      else runs.push({ s: sg.s, e: sg.e, factor: sg.row.factor, rows: new Set([sg.row]) });
+    });
+    let adjD = 0;
+    runs.forEach(rn => { rn.p = ymd(rn.s, rn.e); rn.d = Math.floor(toD(rn.p) * rn.factor + 1e-9); adjD += rn.d; });
+    const merge = inp.merge !== false;
+    const rowD = totD;
+    if (merge && adjD !== rowD) {
+      msgs.push({ level: 'info', text: `이어진 같은 환산율 경력을 한 기간으로 통산(역에 의한 계산)해 조정 환산경력 ${fmt(fromD(adjD))}로 계산했습니다. 줄별로 더하면 ${fmt(fromD(rowD))}(${adjD > rowD ? '+' : ''}${adjD - rowD}일 차이)입니다.`, ref: '민법 제160조, 공무원보수 등의 업무지침' });
+      totD = adjD;
+    }
     if (overlap) msgs.push({ level: 'info', text: '겹치는 기간이 있어 같은 날은 환산율이 높은 경력 하나만 인정했습니다. 여러 학교 시간강사를 동시에 한 경우에는 주당 시간을 합산해 한 줄로 입력하세요.', ref: '별표22 비고3, 예규' });
 
     // (15) 가감년수
@@ -231,7 +247,7 @@
       msgs.push({ level: 'info', text: '유사경력(강사·회사·학원 등)은 경력증명서와 함께 4대보험 가입내역 등 객관적 증빙으로 상근·보수 지급 여부를 확인하세요.', ref: '예규' });
     if (valid.some(r => r.kind === 'leave')) msgs.push({ level: 'info', text: '휴직 기간은 휴직 종류별로 승급기간 산입 여부가 다릅니다(육아휴직·공무상 질병휴직 등 산입, 일반 질병휴직 등은 불산입). 인정되는 기간만 "산입"으로 두세요.', ref: '공무원보수규정 제14조' });
 
-    return { rows, valid, segs, p13, p14, edu, extra, adj, p16, years, rest, base, grade, gradeText, capped, next, at, msgs };
+    return { rows, valid, segs, runs, p13, p14, p14row: fromD(rowD), adjusted: merge && adjD !== rowD, edu, extra, adj, p16, years, rest, base, grade, gradeText, capped, next, at, msgs };
   }
 
   return { D, iso, kdate, ymd, toD, fromD, fmt, addMonths, addDays, diffDays, CERT, EDU, CAREER, KIND, baseHoursFor, eduAdjust, calc };
