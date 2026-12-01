@@ -100,10 +100,10 @@
     const warn = [];
     const ev = events.map(e => ({ ...e, s: H.D(e.start), e: e.end ? H.D(e.end) : null })).filter(e => e.s).sort((a, b) => a.s - b.s);
 
-    // 1) 재직 구간: 신규·특별채용·재임용 ~ 면직·퇴직 전날
-    const hires = ev.filter(e => /신규|특별채용|채용|재임용|임용/.test(e.type) && !/전직|승진|겸임|직무대리/.test(e.type));
+    // 1) 재직 구간: 신규·특별채용·공채·재임용 ~ 면직·퇴직 전날
+    const hires = ev.filter(e => /신규|채용|공채|특채|재임용|임용/.test(e.type) && !/전직|승진|겸임|직무대리/.test(e.type));
     const quits = ev.filter(e => /면직|퇴직|해임|파면|당연퇴직/.test(e.type));
-    if (!hires.length) { warn.push('신규채용 기록을 찾지 못해 가장 이른 발령일부터 재직으로 봤습니다.'); hires.push(ev[0]); }
+    if (!hires.length) { warn.push('신규채용(공채·특채) 기록을 찾지 못해 가장 이른 발령일부터 재직으로 봤습니다.'); hires.push(ev[0]); }
     const spans = [];
     hires.forEach(h => {
       if (spans.some(sp => h.s >= sp.s && h.s <= sp.e)) return;
@@ -114,12 +114,19 @@
     });
     if (spans.length && spans[0].s > until) throw new Error('신규채용일이 호봉획정일보다 늦습니다. 획정일을 확인하세요.');
 
-    // 2) 휴직·직위해제·정직 구간
+    // 2) 휴직·직위해제·정직 구간 (획정일 이후에 시작하는 발령은 제외)
     const offs = [];
-    ev.forEach((e, i) => {
-      const lr = leaveRule(e.type);
-      const susp = /직위해제|정직/.test(e.type) ? { k: 'none', label: e.type.replace(/^\d+호[:：]?/, ''), ref: '제14조①1' } : null;
-      const rule = lr || susp;
+    const strip = t => t.replace(/^\d+호[:：]?/, '');
+    ev.forEach(e => {
+      if (e.s > last) return;
+      let rule = /직위해제|정직/.test(e.type) ? { k: 'none', label: strip(e.type), ref: '제14조①1' } : leaveRule(e.type);
+      let lbl = strip(e.type);
+      // "휴직연장"처럼 사유가 없는 연장 발령은 바로 앞 휴직의 사유를 이어받음
+      if (rule && /연장/.test(e.type) && !/육아|질병|병역|고용|유학|노조|전임|돌봄|동반|연수/.test(e.type)) {
+        const prev = offs[offs.length - 1];
+        if (prev && H.diffDays(prev.e, e.s) <= 1) { rule = prev.rule; lbl = `${prev.baseLbl} 연장`; }
+        else warn.push(`${H.kdate(e.s)} ${e.type}: 이어지는 앞 휴직을 찾지 못해 불산입으로 두었습니다. 휴직 사유를 확인하세요.`);
+      }
       if (!rule) return;
       let end = e.e;
       if (!end) {   // 종료일 없는 휴직: 다음 복직 발령 전날, 없으면 획정일 전날
@@ -128,39 +135,47 @@
         if (!back) warn.push(`${H.kdate(e.s)}부터 ${rule.label} 중(종료일 없음) → 획정일 전날(${H.kdate(last)})까지로 계산했습니다.`);
       }
       if (end > last) end = last;
-      if (end >= e.s) offs.push({ s: e.s, e: end, rule, type: e.type, dept: e.dept });
+      if (end >= e.s) offs.push({ s: e.s, e: end, rule, type: e.type, lbl, baseLbl: lbl.replace(/\s*연장$/, ''), dept: e.dept });
     });
 
-    // 3) 육아휴직 자녀별 산입 한도
-    const cap = (opts.childOneHalf ? 540 : 360);
+    // 3) 산입 한도 — 이어진 같은 사유 휴직(원 휴직 + 연장)은 한 덩어리로 보고 역(曆)으로 자름
+    const capD = opts.childOneHalf ? 540 : 360, capTxt = opts.childOneHalf ? '1년 6개월' : '1년';
     const used = {};
     const pieces = [];
+    const blocks = [];
     offs.forEach(o => {
-      const p = H.ymd(o.s, o.e), d = H.toD(p);
-      const lbl = o.type.replace(/^\d+호[:：]?/, '');
-      if (o.rule.k === 'child') {
-        const key = o.rule.ord || '?';
-        if (!o.rule.ord) warn.push(`${H.kdate(o.s)} 육아휴직의 자녀 순서를 알 수 없어 한 자녀로 보고 계산했습니다. 확인하세요.`);
-        if (o.rule.ord >= 3) { pieces.push({ s: o.s, e: o.e, kind: 'leave', content: lbl, note: '셋째 이후 자녀: 전 기간 산입(제15조6)' }); return; }
-        const rem = Math.max(0, cap - (used[key] || 0));
-        if (d <= rem) { used[key] = (used[key] || 0) + d; pieces.push({ s: o.s, e: o.e, kind: 'leave', content: lbl, note: `자녀별 최초 ${opts.childOneHalf ? '1년 6개월' : '1년'} 이내 산입(제15조6)` }); }
-        else {
-          if (rem > 0) {
-            const cutEnd = H.addDays(H.addDays(H.addMonths(o.s, Math.floor(rem / 30)), rem % 30), -1);
-            pieces.push({ s: o.s, e: cutEnd, kind: 'leave', content: lbl, note: `자녀별 최초 ${opts.childOneHalf ? '1년 6개월' : '1년'}까지 산입(제15조6)` });
-            pieces.push({ s: H.addDays(cutEnd, 1), e: o.e, kind: 'leave0', content: lbl, note: '자녀별 산입 한도 초과분 불산입' });
-          } else pieces.push({ s: o.s, e: o.e, kind: 'leave0', content: lbl, note: '같은 자녀 육아휴직 산입 한도(1년) 이미 사용 → 불산입' });
-          used[key] = cap;
-        }
-      } else if (o.rule.k === 'full') pieces.push({ s: o.s, e: o.e, kind: 'leave', content: lbl, note: `전 기간 산입(${o.rule.ref})${o.rule.check ? ' — ' + o.rule.check : ''}` });
-      else if (o.rule.k === 'days90') {
-        if (d <= 90) pieces.push({ s: o.s, e: o.e, kind: 'leave', content: lbl, note: '최초 90일 산입(제15조6의2)' });
-        else {
-          const cutEnd = H.addDays(H.addMonths(o.s, 3), -1);
-          pieces.push({ s: o.s, e: cutEnd, kind: 'leave', content: lbl, note: '최초 90일 산입(제15조6의2)' });
-          pieces.push({ s: H.addDays(cutEnd, 1), e: o.e, kind: 'leave0', content: lbl, note: '90일 초과분 불산입' });
-        }
-      } else pieces.push({ s: o.s, e: o.e, kind: 'leave0', content: lbl, note: `승급기간 불산입(${o.rule.ref}) — 공무상·취소 등 예외는 직접 조정` });
+      const b = blocks[blocks.length - 1];
+      const same = b && b.rule.k === o.rule.k && (b.rule.ord || 0) === (o.rule.ord || 0) && b.rule.label === o.rule.label && H.diffDays(b.e, o.s) === 1;
+      if (same) { b.e = o.e; b.items.push(o); } else blocks.push({ s: o.s, e: o.e, rule: o.rule, items: [o] });
+    });
+    const cutAfter = (s, remD) => H.addDays(H.addDays(H.addMonths(s, Math.floor(remD / 30)), remD % 30), -1);
+    const emit = (blk, cutEnd, inNote, outNote) => blk.items.forEach(o => {
+      if (cutEnd === null || o.e <= cutEnd) pieces.push({ s: o.s, e: o.e, kind: 'leave', content: o.lbl, note: inNote });
+      else if (cutEnd < o.s) pieces.push({ s: o.s, e: o.e, kind: 'leave0', content: o.lbl, note: outNote });
+      else {
+        pieces.push({ s: o.s, e: cutEnd, kind: 'leave', content: o.lbl, note: inNote });
+        pieces.push({ s: H.addDays(cutEnd, 1), e: o.e, kind: 'leave0', content: o.lbl, note: outNote });
+      }
+    });
+    blocks.forEach(blk => {
+      const r = blk.rule, d = H.toD(H.ymd(blk.s, blk.e));
+      if (r.k === 'child') {
+        const key = r.ord || '?';
+        if (!r.ord) warn.push(`${H.kdate(blk.s)} 육아휴직의 자녀 순서를 알 수 없어 한 자녀로 보고 계산했습니다. 확인하세요.`);
+        if (r.ord >= 3) return emit(blk, null, '셋째 이후 자녀: 전 기간 산입(제15조6)', '');
+        const rem = Math.max(0, capD - (used[key] || 0));
+        if (rem <= 0) return emit(blk, H.addDays(blk.s, -1), '', `같은 자녀 육아휴직 산입 한도(${capTxt}) 이미 사용 → 불산입`);
+        const cutEnd = cutAfter(blk.s, rem);
+        if (blk.e <= cutEnd) { used[key] = (used[key] || 0) + d; return emit(blk, null, `자녀별 최초 ${capTxt} 이내 산입(제15조6)`, ''); }
+        used[key] = capD;
+        return emit(blk, cutEnd, `자녀별 최초 ${capTxt}까지 산입(제15조6) — ${H.kdate(cutEnd)}까지`, `자녀별 산입 한도(${capTxt}) 초과분 불산입(제15조6)`);
+      }
+      if (r.k === 'full') return emit(blk, null, `전 기간 산입(${r.ref})${r.check ? ' — ' + r.check : ''}`, '');
+      if (r.k === 'days90') {
+        if (d <= 90) return emit(blk, null, '최초 90일 산입(제15조6의2)', '');
+        return emit(blk, H.addDays(H.addMonths(blk.s, 3), -1), '최초 90일 산입(제15조6의2)', '90일 초과분 불산입');
+      }
+      return emit(blk, H.addDays(blk.s, -1), '', `승급기간 불산입(${r.ref}) — 공무상·취소 등 예외는 직접 조정`);
     });
 
     // 4) 재직 구간에서 휴직 구간을 뺀 나머지 = 교원 경력(100%)
@@ -169,6 +184,7 @@
       const names = [];
       ev.filter(x => x.s <= e && (x.e ? x.e >= s : x.s >= s) && /학교|교육청|교육지원청|연수원|연구원|유치원/.test(x.dept) && !/휴직|복직|전출|전입|복귀/.test(x.type))
         .forEach(x => { const n = shortDept(x.dept); if (n && !names.includes(n)) names.push(n); });
+      if (names.some(n => /(초|중|고|학교|유치원)$/.test(n))) for (let i = names.length - 1; i >= 0; i--) if (/교육청|교육지원청$/.test(names[i])) names.splice(i, 1);
       if (!names.length) {
         const prev = ev.filter(x => x.s <= e && /학교|교육청|교육지원청|연수원|연구원|유치원/.test(x.dept) && !/전출|전입/.test(x.type)).pop();
         if (prev) names.push(shortDept(prev.dept));

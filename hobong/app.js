@@ -32,7 +32,7 @@
           : `<input type="number" data-k="rate" min="0" max="100" value="${esc(r.rate)}" placeholder="기본">`}</td>
         <td><input type="number" data-k="weekly" min="0" step="0.5" value="${esc(r.weekly)}" placeholder="주당 h">${g ? `<input type="number" data-k="totalHours" min="0" value="${esc(r.totalHours)}" placeholder="또는 총 h" style="margin-top:3px">` : ''}</td>
         <td class="num" data-x="period"></td><td class="num" data-x="used"></td>
-        <td><button class="del sm" data-del="${i}" type="button" title="삭제">✕</button></td></tr>`;
+        <td style="white-space:nowrap"><button class="ghost sm" data-split="${i}" type="button" title="이 줄을 날짜로 나누기(예: 호봉 인정·미인정 구간 분리)">나누기</button> <button class="del sm" data-del="${i}" type="button" title="삭제">✕</button></td></tr>`;
     }).join('') || '<tr><td colspan="9" class="hint" style="text-align:center;padding:14px">경력을 추가하거나 경력증명서를 인식시키세요.</td></tr>';
     rows.forEach((r, i) => { const s = tb.querySelector(`tr[data-i="${i}"] select`); if (s) s.value = r.kind; });
     update();
@@ -44,9 +44,26 @@
     if (k === 'kind') { r.rate = ''; renderRows(); } else update();
   });
   $('#careers').addEventListener('click', e => {
+    const sp = e.target.closest('[data-split]');
+    if (sp) return splitRow(+sp.dataset.split);
     const b = e.target.closest('[data-del]'); if (!b) return;
     rows.splice(+b.dataset.del, 1); renderRows();
   });
+  // 한 줄을 날짜로 둘로 나누기 — 예: 휴직 중 승급기간 인정 구간과 미인정 구간 분리
+  function splitRow(i) {
+    const r = rows[i], s = H.D(r.start), e = H.D(r.end);
+    if (!s || !e || e <= s) { alert('부터·까지 날짜가 있는 줄만 나눌 수 있습니다.'); return; }
+    const v = prompt(`이 줄(${r.start} ~ ${r.end})을 나눌 날짜를 넣으세요.\n입력한 날짜부터 새 줄이 됩니다. 예) ${H.iso(H.addDays(s, Math.floor(H.diffDays(s, e) / 2)))}`);
+    if (v == null) return;
+    const d = H.D(v);
+    if (!d || d <= s || d > e) { alert(`${H.iso(H.addDays(s, 1))} ~ ${r.end} 사이 날짜를 넣으세요.`); return; }
+    const first = { ...r, end: H.iso(H.addDays(d, -1)) };
+    const second = { ...r, start: H.iso(d) };
+    // 산입 휴직을 나누면 뒷부분은 불산입으로 두는 경우가 많아 기본값을 그렇게 둠(필요하면 구분을 바꾸세요)
+    if (r.kind === 'leave') { second.kind = 'leave0'; second.rate = ''; second.note = [r.note, '나눈 뒷부분 — 불산입으로 둠, 확인'].filter(Boolean).join(' · '); }
+    rows.splice(i, 1, first, second);
+    renderRows();
+  }
   $('#addRow').onclick = () => { const p = rows[rows.length - 1]; const r = blank(); if (p && p.end) { const d = H.addDays(H.D(p.end), 1); r.start = H.iso(d); } rows.push(r); renderRows(); };
   $('#addGrad').onclick = () => { rows.push({ ...blank(), kind: 'grad', content: '대학원 석사학위 취득(학칙 최저 수업연한)', note: '입학일부터 2년(학칙상 수업연한) — 경력과 겹치면 유리한 하나만' }); renderRows(); };
   $('#clearAll').onclick = () => { if (confirm('입력한 경력을 모두 지울까요?')) { rows = []; renderRows(); } };

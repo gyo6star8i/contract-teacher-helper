@@ -222,7 +222,7 @@ footer > div{color:var(--ink)!important}
 <section class="card" id="s3">
   <h2><span class="n">3</span>경력 입력 <span class="hint" style="font-weight:400">(7)~(12)</span></h2>
   <div class="tw"><table id="careers">
-    <thead><tr><th style="width:118px">부터</th><th style="width:118px">까지</th><th style="min-width:150px">(8) 경력내용</th><th style="min-width:220px">경력 구분(별표22)</th><th style="width:82px">(10) 환산율%</th><th style="width:118px">근무시간<br><span class="hint">강사·단시간</span></th><th>(9) 경력년수</th><th>(11) 환산년수</th><th style="width:48px"></th></tr></thead>
+    <thead><tr><th style="width:118px">부터</th><th style="width:118px">까지</th><th style="min-width:150px">(8) 경력내용</th><th style="min-width:220px">경력 구분(별표22)</th><th style="width:82px">(10) 환산율%</th><th style="width:118px">근무시간<br><span class="hint">강사·단시간</span></th><th>(9) 경력년수</th><th>(11) 환산년수</th><th style="width:110px"></th></tr></thead>
     <tbody></tbody>
   </table></div>
   <div class="row" style="margin-top:8px">
@@ -233,7 +233,7 @@ footer > div{color:var(--ink)!important}
     <button class="ghost" id="importJsonBtn" type="button">불러오기(.json)</button><input type="file" id="importJson" accept=".json" hidden>
     <button class="del" id="clearAll" type="button">모두 지우기</button>
   </div>
-  <p class="hint">· 강사는 "주당 실근무시간" 또는 "총 근무시간" 중 하나를 넣으면 학년도별 기준(~2004 44h, 2005 43h, 2006~2011 42h, 2012~ 40h)으로 환산합니다. 주 12시간 이하·불명확은 30%.<br>· 교원·유사경력 중 통상 근무시간보다 짧게 근무한 경우 주당 시간을 넣으면 40시간 비례(주 15시간 미만 불인정, 별표22 비고4).<br>· 기간이 겹치면 같은 날은 환산율이 높은 경력 하나만 인정합니다.</p>
+  <p class="hint">· 강사는 "주당 실근무시간" 또는 "총 근무시간" 중 하나를 넣으면 학년도별 기준(~2004 44h, 2005 43h, 2006~2011 42h, 2012~ 40h)으로 환산합니다. 주 12시간 이하·불명확은 30%.<br>· 교원·유사경력 중 통상 근무시간보다 짧게 근무한 경우 주당 시간을 넣으면 40시간 비례(주 15시간 미만 불인정, 별표22 비고4).<br>· 기간이 겹치면 같은 날은 환산율이 높은 경력 하나만 인정합니다.<br>· 한 줄 안에 승급 인정·미인정 기간이 섞여 있으면 [나누기]로 날짜를 넣어 두 줄로 나눈 뒤 경력 구분을 따로 고르세요.</p>
 </section>
 
 <section class="card" id="resultCard">
@@ -262,10 +262,10 @@ footer > div{color:var(--ink)!important}
 
 <div id="printArea"></div>
 <script src="../vendor/jszip.min.js"></script>
-<script src="engine.js?v=16"></script>
-<script src="ocr.js?v=16"></script>
-<script src="xlsx.js?v=16"></script>
-<script src="card.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="engine.js?v=17"></script>
+<script src="ocr.js?v=17"></script>
+<script src="xlsx.js?v=17"></script>
+<script src="card.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
