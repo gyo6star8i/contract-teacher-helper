@@ -130,6 +130,16 @@ footer > div{color:var(--ink)!important}
 .pf th{background:#f0f0f0;font-weight:600}
 .pf .c{text-align:center}
 .ptitle{text-align:center;font-size:18pt;letter-spacing:8px;margin:0 0 8px}
+.pkeep{break-inside:avoid;page-break-inside:avoid}
+.pf tr{break-inside:avoid}
+#printArea.tight .pf{font-size:9.5pt;line-height:1.2}
+#printArea.tight .pf td,#printArea.tight .pf th{padding:1px 3px}
+#printArea.tight .pf td[style*="height"]{height:28px!important}
+#printArea.tight .ptitle{font-size:16pt;margin-bottom:5px}
+#printArea.tighter .pf{font-size:9pt;line-height:1.15}
+#printArea.tighter .pf td.dt{font-size:8.5pt}
+#printArea.tighter .pf td[style*="height"]{height:24px!important}
+#printArea.tighter .pf[style*="margin-top"]{margin-top:4px!important}
 </style>
 </head>
 <body>
@@ -263,10 +273,10 @@ footer > div{color:var(--ink)!important}
 
 <div id="printArea"></div>
 <script src="../vendor/jszip.min.js"></script>
-<script src="engine.js?v=21"></script>
-<script src="ocr.js?v=21"></script>
-<script src="xlsx.js?v=21"></script>
-<script src="card.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="engine.js?v=22"></script>
+<script src="ocr.js?v=22"></script>
+<script src="xlsx.js?v=22"></script>
+<script src="card.js?v=22"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>
