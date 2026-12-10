@@ -84,7 +84,7 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
    * r = Hobong.calc 결과 */
   async function exportXlsx(info, r) {
     const sh = Sheet();
-    const rows = r.valid, N = Math.max(12, rows.length);
+    const rows = r.valid, N = Math.max(12, rows.length + (info.returnDate ? 1 : 0));
     sh.set('A1', { v: '호봉획정표', s: S.plain });
     sh.merge('A2:K2', S.title).set('A2', { v: '호 봉 획 정 표' }); sh.heights[2] = 34;
     sh.merge('A3:B3', S.plain).set('A3', { v: '* 호봉획정사유 :' });
@@ -126,6 +126,10 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
       sh.set(`J${row}`, { f: `IF(D${row}="","",MOD(M${row},30))`, v: x ? x.used.d : '', s: S.num });
       const note = x ? [x.usedD !== plain ? '중복기간 제외' : '', x.kind === 'gangsa' ? x.notes.join(', ') : '', x.note].filter(Boolean).join(' ') : '';
       sh.set(`K${row}`, { v: note, s: S.leftIn });
+    }
+    if (info.returnDate) {   // 복직 재획정: (13)계 바로 위 줄에 복직일·'복직'만 기록(계산에는 영향 없음)
+      sh.set(`A${last}`, { v: serial(info.returnDate), s: S.dateIn });
+      sh.set(`C${last}`, { v: '복직', s: S.leftIn });
     }
     const T = last + 1;
     sh.merge(`A${T}:C${T}`, S.head).set(`A${T}`, { v: '(13)계' });

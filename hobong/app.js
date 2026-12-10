@@ -92,7 +92,7 @@
     const eduName = (H.EDU.find(e => e[1] === +$('#edu').value) || [''])[0];
     const info = { reason: $('#reason').value, org: $('#org').value, name: $('#name').value, certName: cert[0], pos: $('#pos').value, curGrade: $('#curGrade').value,
       eduText: eduName + ($('#special').checked ? ' (특수)' : ''), sabeom: $('#sabeom').checked, writerPos: $('#wPos').value, writerName: $('#wName').value,
-      checkerPos: $('#cPos').value, checkerName: $('#cName').value, contract: $('#reason').value === '계약제 교원 임용' };
+      checkerPos: $('#cPos').value, checkerName: $('#cName').value, contract: $('#reason').value === '계약제 교원 임용', returnDate: /복직/.test($('#reason').value) && last.at ? last.at : null };
     try {
       const blob = await window.HobongXlsx.exportXlsx(info, last);
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileBase() + '.xlsx'; a.click();
@@ -159,7 +159,10 @@
     const trs = r.valid.map(v => `<tr><td class="c dt">${pd(v.s)}</td><td class="c dt">${pd(v.e)}</td><td>${esc(v.content)}</td>
       <td class="c">${v.period.y}</td><td class="c">${v.period.m}</td><td class="c">${v.period.d}</td><td class="c">${v.ratePct}%</td>
       <td class="c">${v.used.y}</td><td class="c">${v.used.m}</td><td class="c">${v.used.d}</td><td style="font-size:8.5pt;line-height:1.25">${esc([v.usedD === 0 && v.factor > 0 ? '중복 기간(유리한 경력만 인정)' : '', v.kind === 'gangsa' ? v.notes.join(', ') : '', v.note].filter(Boolean).join(' '))}</td></tr>`).join('');
-    const pad = Math.max(0, 12 - r.valid.length);
+    // 복직 재획정: (13)계 바로 위에 '복직' 줄(부터 칸에 복직일=획정일, 나머지 빈칸)
+    const bok = /복직/.test($('#reason').value) && r.at;
+    const bokTr = bok ? `<tr><td class="c dt">${pd(r.at)}</td><td></td><td>복직</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>` : '';
+    const pad = Math.max(0, 12 - r.valid.length - (bok ? 1 : 0));
     $('#printArea').innerHTML = `<h1 class="ptitle">호 봉 획 정 표</h1>
     <table class="pf"><tr><th style="width:18%">호봉획정사유</th><td colspan="3">${esc($('#reason').value)}</td></tr>
     <tr><th>(1) 소속</th><td>${esc($('#org').value)}</td><th style="width:18%">(2) 제청<br>(내신)자격</th><td>${esc(cert[0])}</td></tr>
@@ -167,7 +170,7 @@
     <tr><th>(5) 학력</th><td>${esc(eduName)}${inp.sabeom ? ' · 사범계' : ' · 비사범계'}${inp.special ? ' · 특수' : ''}</td><th>(6) 현호봉</th><td>${esc($('#curGrade').value)}</td></tr></table>
     <table class="pf" style="margin-top:6px"><tr><th colspan="2">(7) 경력기간</th><th rowspan="2">(8) 경력내용</th><th colspan="3">(9) 경력년수</th><th rowspan="2">(10)<br>환산율</th><th colspan="3">(11) 환산년수</th><th rowspan="2">(12) 비고</th></tr>
     <tr><th>부터</th><th>까지</th><th>년</th><th>월</th><th>일</th><th>년</th><th>월</th><th>일</th></tr>
-    ${trs}${'<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(pad)}
+    ${trs}${'<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(pad)}${bokTr}
     <tr><th colspan="3">(13) 계</th><td class="c">${r.p13.y}</td><td class="c">${r.p13.m}</td><td class="c">${r.p13.d}</td><td></td><td class="c">${r.p14row.y}</td><td class="c">${r.p14row.m}</td><td class="c">${r.p14row.d}</td><td></td></tr>${r.adjusted ? `<tr><th colspan="7">조정 환산경력(이어진 같은 환산율 경력 통산, 역에 의한 계산)</th><td class="c"><b>${r.p14.y}</b></td><td class="c"><b>${r.p14.m}</b></td><td class="c"><b>${r.p14.d}</b></td><td></td></tr>` : ''}</table>
     <table class="pf" style="margin-top:6px"><tr><th>(14) 환산<br>총경력년수</th><th>(15) 가감<br>년수</th><th>(16) 호봉획정<br>경력년수</th><th>(17)<br>사정호봉</th><th>호봉획정<br>(승급)일</th><th>(18) 사정호봉에<br>요하는 경력년수</th></tr>
     <tr><td class="c">${H.fmt(r.p14)}</td><td class="c">${r.adj}년</td><td class="c">${r.years}년 ${r.rest.m}월 ${r.rest.d}일</td><td class="c"><b>${esc(r.gradeText)}</b></td><td class="c">${H.kdate(r.at)}</td><td class="c">${r.grade - r.base}년</td></tr></table>
