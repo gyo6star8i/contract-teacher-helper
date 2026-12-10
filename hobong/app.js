@@ -155,9 +155,10 @@
   /* ---------- 인쇄용 호봉획정표 ---------- */
   function buildPrint(r, inp, cert, nextTxt) {
     const eduName = H.EDU.find(e => e[1] === inp.eduYears)[0];
-    const trs = r.valid.map(v => `<tr><td class="c">${H.kdate(v.s)}</td><td class="c">${H.kdate(v.e)}</td><td>${esc(v.content)}</td>
+    const pd = d => d ? `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}` : '';
+    const trs = r.valid.map(v => `<tr><td class="c dt">${pd(v.s)}</td><td class="c dt">${pd(v.e)}</td><td>${esc(v.content)}</td>
       <td class="c">${v.period.y}</td><td class="c">${v.period.m}</td><td class="c">${v.period.d}</td><td class="c">${v.ratePct}%</td>
-      <td class="c">${v.used.y}</td><td class="c">${v.used.m}</td><td class="c">${v.used.d}</td><td style="font-size:9pt">${esc([v.usedD === 0 && v.factor > 0 ? '중복 기간(유리한 경력만 인정)' : '', v.kind === 'gangsa' ? v.notes.join(', ') : '', v.note].filter(Boolean).join(' '))}</td></tr>`).join('');
+      <td class="c">${v.used.y}</td><td class="c">${v.used.m}</td><td class="c">${v.used.d}</td><td style="font-size:8.5pt;line-height:1.25">${esc([v.usedD === 0 && v.factor > 0 ? '중복 기간(유리한 경력만 인정)' : '', v.kind === 'gangsa' ? v.notes.join(', ') : '', v.note].filter(Boolean).join(' '))}</td></tr>`).join('');
     const pad = Math.max(0, 12 - r.valid.length);
     $('#printArea').innerHTML = `<h1 class="ptitle">호 봉 획 정 표</h1>
     <table class="pf"><tr><th style="width:18%">호봉획정사유</th><td colspan="3">${esc($('#reason').value)}</td></tr>
