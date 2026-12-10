@@ -101,9 +101,19 @@
     const ev = events.map(e => ({ ...e, s: H.D(e.start), e: e.end ? H.D(e.end) : null })).filter(e => e.s).sort((a, b) => a.s - b.s);
 
     // 1) 재직 구간: 신규·특별채용·공채·재임용 ~ 면직·퇴직 전날
-    const hires = ev.filter(e => /신규|채용|공채|특채|재임용|임용/.test(e.type) && !/전직|승진|겸임|직무대리/.test(e.type));
+    // 0) 임용 전 경력(엑셀에 행을 추가해 넣은 기간제·강사·군 경력 등): 따로 경력 줄로
+    const isPre = e => /임용\s*전|임용이전|전\s*경력|과거\s*경력|경력\s*추가/.test(e.type);
+    const preRows = [];
+    ev.filter(isPre).forEach(e => {
+      if (!e.e) { warn.push(`${H.kdate(e.s)} ${e.type}: 종료일이 없어 넣지 않았습니다. 까지 날짜를 넣어 다시 불러오세요.`); return; }
+      const text = [e.type, e.rank, e.dept, e.by].join(' ');
+      const kind = root.Ocr && root.Ocr.classify ? root.Ocr.classify(text) : (/군|병장|복무/.test(text) ? 'military' : 'teacher');
+      const where = shortDept(e.dept);
+      preRows.push({ s: e.s, e: e.e, kind, content: [e.rank || e.type, where ? `(${where})` : ''].filter(Boolean).join(' '), note: '임용 전 경력 — 경력 구분·환산율 확인' });
+    });
+    const hires = ev.filter(e => !isPre(e) && /신규|채용|공채|특채|재임용|임용/.test(e.type) && !/전직|승진|겸임|직무대리/.test(e.type));
     const quits = ev.filter(e => /면직|퇴직|해임|파면|당연퇴직/.test(e.type));
-    if (!hires.length) { warn.push('신규채용(공채·특채) 기록을 찾지 못해 가장 이른 발령일부터 재직으로 봤습니다.'); hires.push(ev[0]); }
+    if (!hires.length) { warn.push('신규채용(공채·특채) 기록을 찾지 못해 가장 이른 발령일부터 재직으로 봤습니다.'); const f = ev.find(e => !isPre(e)); if (f) hires.push(f); }
     const spans = [];
     hires.forEach(h => {
       if (spans.some(sp => h.s >= sp.s && h.s <= sp.e)) return;
@@ -118,7 +128,7 @@
     const offs = [];
     const strip = t => t.replace(/^\d+호[:：]?/, '');
     ev.forEach(e => {
-      if (e.s > last) return;
+      if (e.s > last || isPre(e)) return;
       let rule = /직위해제|정직/.test(e.type) ? { k: 'none', label: strip(e.type), ref: '제14조①1' } : leaveRule(e.type);
       let lbl = strip(e.type);
       // "휴직연장"처럼 사유가 없는 연장 발령은 바로 앞 휴직의 사유를 이어받음
@@ -182,7 +192,7 @@
     const out = [];
     const deptsIn = (s, e) => {
       const names = [];
-      ev.filter(x => x.s <= e && (x.e ? x.e >= s : x.s >= s) && /학교|교육청|교육지원청|연수원|연구원|유치원/.test(x.dept) && !/휴직|복직|전출|전입|복귀/.test(x.type))
+      ev.filter(x => x.s <= e && (x.e ? x.e >= s : x.s >= s) && /학교|교육청|교육지원청|연수원|연구원|유치원/.test(x.dept) && !/휴직|복직|전출|전입|복귀/.test(x.type) && !isPre(x))
         .forEach(x => { const n = shortDept(x.dept); if (n && !names.includes(n)) names.push(n); });
       if (names.some(n => /(초|중|고|학교|유치원)$/.test(n))) for (let i = names.length - 1; i >= 0; i--) if (/교육청|교육지원청$/.test(names[i])) names.splice(i, 1);
       if (!names.length) {
@@ -203,6 +213,8 @@
       });
       if (cur <= sp.e) out.push({ s: cur, e: sp.e, kind: 'teacher', content: `${rankShort} (${deptsIn(cur, sp.e)})`, note: '인사기록카드' });
     });
+    preRows.forEach(p => { if (p.s <= last) out.push({ ...p, e: p.e > last ? last : p.e }); });
+    out.sort((a, b) => a.s - b.s);
     const rows = out.filter(r => r.e >= r.s).map(r => ({ start: H.iso(r.s), end: H.iso(r.e), content: r.content, kind: r.kind, rate: '', weekly: '', totalHours: '', mismatch: false, note: r.note }));
     return { rows, warn, spans };
   }
