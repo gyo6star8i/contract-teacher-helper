@@ -81,7 +81,7 @@
     if (/고용/.test(t)) return { k: 'full', label: '고용휴직', ref: '제15조4' };
     if (/유학/.test(t)) return { k: 'full', label: '유학휴직', ref: '제15조4(외국유학)', check: '외국유학인지 확인' };
     if (/노조|노동조합|전임/.test(t)) return { k: 'full', label: '노조전임 휴직', ref: '제15조5' };
-    if (/가족돌봄|간병|돌봄/.test(t)) return { k: 'days90', label: '가족돌봄휴직', ref: '제15조6의2' };
+    if (/가족돌봄|가사휴직|간병|돌봄/.test(t)) return { k: 'days90', label: '가족돌봄휴직', ref: '제15조6의2' };
     return { k: 'none', label: (t.match(/[가-힣]*휴직/) || ['휴직'])[0], ref: '제14조①1' };
   }
 
@@ -219,9 +219,11 @@
         return emitRanges(blk, ranges);
       }
       if (r.k === 'full') return emit(blk, null, `전 기간 산입(${r.ref})${r.check ? ' — ' + r.check : ''}`, '');
-      if (r.k === 'days90') {
-        if (d <= 90) return emit(blk, null, '최초 90일 산입(제15조6의2)', '');
-        return emit(blk, H.addDays(H.addMonths(blk.s, 3), -1), '최초 90일 산입(제15조6의2)', '90일 초과분 불산입');
+      if (r.k === 'days90') {   // 가족돌봄휴직(교육공무원법 제44조①9): 최초 90일(달력 날수, 시작일 포함)만 산입
+        const cal = H.diffDays(blk.s, blk.e) + 1;
+        if (cal <= 90) return emit(blk, null, `최초 90일 이내 산입(보수규정 제15조6의2) — ${cal}일`, '');
+        const c90 = H.addDays(blk.s, 89);
+        return emit(blk, c90, `최초 90일 산입(보수규정 제15조6의2) — ${H.kdate(c90)}까지`, '90일 초과분 불산입(보수규정 제14조①1)');
       }
       return emit(blk, H.addDays(blk.s, -1), '', `승급기간 불산입(${r.ref}) — 공무상·취소 등 예외는 직접 조정`);
     });
