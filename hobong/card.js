@@ -152,7 +152,8 @@
     // 1년 6개월 특례(2025. 1. 1. 시행, 공무원수당 등에 관한 규정 제11조의3⑦): 같은 자녀에 대해 부모 모두 3개월 이상 육아휴직,
     // 한부모, 중증 장애 자녀. 자녀별로 적용하고, 13~18개월째 중 2025. 1. 1. 전의 기간은 종전 규정(불산입)에 따름
     const SPECIAL_FROM = H.D('2025-01-01');
-    const CARE_FROM = H.D('2026-01-01');   // 가족돌봄휴직 최초 90일 산입(제15조6의2) 시행일
+    const CARE_FROM = H.D('2026-01-01');
+    let careUsed = 0;   // 가족돌봄휴직 누적 사용 일수   // 가족돌봄휴직 최초 90일 산입(제15조6의2) 시행일
     const half = Object.assign({}, opts.half || {});
     if (opts.childOneHalf) { half[1] = half[2] = half['?'] = true; }
     const autoHalf = new Set();
@@ -220,12 +221,18 @@
         return emitRanges(blk, ranges);
       }
       if (r.k === 'full') return emit(blk, null, `전 기간 산입(${r.ref})${r.check ? ' — ' + r.check : ''}`, '');
-      if (r.k === 'days90') {   // 가족돌봄휴직(교육공무원법 제44조①9): 최초 90일(달력 날수, 시작일 포함)만 산입 — 2026. 1. 1.부터 시행
-        const c90 = H.addDays(blk.s, 89), inEnd = c90 < blk.e ? c90 : blk.e, ranges = [];
-        const preEnd = H.addDays(CARE_FROM, -1);
-        if (blk.s < CARE_FROM) ranges.push({ s: blk.s, e: inEnd < preEnd ? inEnd : preEnd, kind: 'leave0', note: '2026. 1. 1. 전 기간이라 불산입(제15조6의2 시행 전)' });
-        if (inEnd >= CARE_FROM) { const s1 = blk.s > CARE_FROM ? blk.s : CARE_FROM; ranges.push({ s: s1, e: inEnd, kind: 'leave', note: `최초 90일 이내 산입(보수규정 제15조6의2) — ${H.kdate(inEnd)}까지` }); }
-        if (blk.e > c90) ranges.push({ s: H.addDays(c90, 1), e: blk.e, kind: 'leave0', note: '90일 초과분 불산입(보수규정 제14조①1)' });
+      if (r.k === 'days90') {   // 가족돌봄휴직(교육공무원법 제44조①9): 재직기간 중 사용한 최초 90일(실제 일수, 여러 번 나눠 쓴 기간 합산)
+        // 부칙(대통령령 제36013호) 제3조: 2026. 1. 1. 전 사용분은 90일에 차감만 하고 산입하지 않음(인사혁신처예규 사례와 같음)
+        const total = H.diffDays(blk.s, blk.e) + 1, left = Math.max(0, 90 - careUsed);
+        careUsed += total;
+        const ranges = [], preEnd = H.addDays(CARE_FROM, -1);
+        const inEnd = left > 0 ? (left >= total ? blk.e : H.addDays(blk.s, left - 1)) : null;
+        if (inEnd) {
+          if (blk.s < CARE_FROM) ranges.push({ s: blk.s, e: inEnd < preEnd ? inEnd : preEnd, kind: 'leave0', note: '2026. 1. 1. 전 사용분 — 90일에서 차감, 불산입(부칙 제3조)' });
+          if (inEnd >= CARE_FROM) { const s1 = blk.s > CARE_FROM ? blk.s : CARE_FROM; ranges.push({ s: s1, e: inEnd, kind: 'leave', note: `최초 90일 이내 산입(제15조6의2) — 누적 ${Math.min(90, careUsed)}일째, ${H.kdate(inEnd)}까지` }); }
+        }
+        const outS = inEnd ? H.addDays(inEnd, 1) : blk.s;
+        if (outS <= blk.e) ranges.push({ s: outS, e: blk.e, kind: 'leave0', note: '재직 중 최초 90일 초과분 불산입(제15조6의2)' });
         return emitRanges(blk, ranges);
       }
       return emit(blk, H.addDays(blk.s, -1), '', `승급기간 불산입(${r.ref}) — 공무상·취소 등 예외는 직접 조정`);
