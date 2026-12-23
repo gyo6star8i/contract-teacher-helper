@@ -92,7 +92,7 @@
   };
 
   /* 이벤트 → 경력 줄
-   * opts = { until: 'YYYY-MM-DD'(획정일), childOneHalf: bool } */
+   * opts = { until: 'YYYY-MM-DD'(획정일), half: { 1: bool, 2: bool } — 자녀별 1년 6개월 특례(공무원수당규정 제11조의3⑦) } */
   function build(events, opts) {
     const until = H.D(opts.until);
     if (!until) throw new Error('호봉획정일(복직일)을 먼저 입력하세요. 그 전날까지의 경력을 계산합니다.');
@@ -149,7 +149,12 @@
     });
 
     // 3) 산입 한도 — 이어진 같은 사유 휴직(원 휴직 + 연장)은 한 덩어리로 보고 역(曆)으로 자름
-    const capD = opts.childOneHalf ? 540 : 360, capTxt = opts.childOneHalf ? '1년 6개월' : '1년';
+    // 1년 6개월 특례(2025. 1. 1. 시행, 공무원수당 등에 관한 규정 제11조의3⑦): 같은 자녀에 대해 부모 모두 3개월 이상 육아휴직,
+    // 한부모, 중증 장애 자녀. 자녀별로 적용하고, 13~18개월째 중 2025. 1. 1. 전의 기간은 종전 규정(불산입)에 따름
+    const SPECIAL_FROM = H.D('2025-01-01');
+    const half = Object.assign({}, opts.half || {});
+    if (opts.childOneHalf) { half[1] = half[2] = half['?'] = true; }
+    const autoHalf = new Set();
     const used = {};
     const pieces = [];
     const blocks = [];
@@ -167,18 +172,51 @@
         pieces.push({ s: H.addDays(cutEnd, 1), e: o.e, kind: 'leave0', content: o.lbl, note: outNote });
       }
     });
+    // 여러 구간으로 나눠 표시: ranges = [{ s, e, kind, note }]
+    const emitRanges = (blk, ranges) => blk.items.forEach(o => ranges.forEach(rg => {
+      const s0 = o.s > rg.s ? o.s : rg.s, e0 = o.e < rg.e ? o.e : rg.e;
+      if (e0 >= s0) pieces.push({ s: s0, e: e0, kind: rg.kind, content: o.lbl, note: rg.note });
+    }));
+    // 파일 글자에서 특례 자동 인식(예: "육아휴직(둘째)(3개월이상)", 한부모, 장애)
+    blocks.forEach(blk => { if (blk.rule.k === 'child' && blk.items.some(o => /3\s*개월\s*이상|한부모|중증|장애/.test(o.type))) autoHalf.add(blk.rule.ord || '?'); });
+    autoHalf.forEach(k => { if (!half[k]) { half[k] = true; warn.push(`${k === '?' ? '자녀 순서 미상' : ['', '첫째', '둘째'][k] || k + '째'} 육아휴직에 "3개월 이상" 등 특례 표시가 있어 1년 6개월 산입 특례를 적용했습니다.`); } });
     blocks.forEach(blk => {
       const r = blk.rule, d = H.toD(H.ymd(blk.s, blk.e));
       if (r.k === 'child') {
         const key = r.ord || '?';
+        const name = r.ord ? (['', '첫째', '둘째'][r.ord] || '셋째 이후') : '자녀 미상';
         if (!r.ord) warn.push(`${H.kdate(blk.s)} 육아휴직의 자녀 순서를 알 수 없어 한 자녀로 보고 계산했습니다. 확인하세요.`);
         if (r.ord >= 3) return emit(blk, null, '셋째 이후 자녀: 전 기간 산입(제15조6)', '');
-        const rem = Math.max(0, capD - (used[key] || 0));
-        if (rem <= 0) return emit(blk, H.addDays(blk.s, -1), '', `같은 자녀 육아휴직 산입 한도(${capTxt}) 이미 사용 → 불산입`);
-        const cutEnd = cutAfter(blk.s, rem);
-        if (blk.e <= cutEnd) { used[key] = (used[key] || 0) + d; return emit(blk, null, `자녀별 최초 ${capTxt} 이내 산입(제15조6)`, ''); }
-        used[key] = capD;
-        return emit(blk, cutEnd, `자녀별 최초 ${capTxt}까지 산입(제15조6) — ${H.kdate(cutEnd)}까지`, `자녀별 산입 한도(${capTxt}) 초과분 불산입(제15조6)`);
+        const u0 = used[key] || 0;
+        used[key] = u0 + d;
+        const ranges = [];
+        // ① 최초 1년(360일 단위)
+        const rem1 = Math.max(0, 360 - u0);
+        let cur = blk.s;
+        if (rem1 > 0) {
+          const c1 = cutAfter(blk.s, rem1);
+          const e1 = c1 < blk.e ? c1 : blk.e;
+          ranges.push({ s: cur, e: e1, kind: 'leave', note: `${name} 자녀 최초 1년 이내 산입(제15조6)${c1 < blk.e ? ` — ${H.kdate(c1)}까지` : ''}` });
+          cur = H.addDays(e1, 1);
+        }
+        if (cur > blk.e) return emitRanges(blk, ranges);
+        // ② 13~18개월째: 특례 해당 시 2025. 1. 1. 이후 기간만 산입
+        if (half[key]) {
+          const startOfWindow = cur;
+          const winLeft = Math.max(0, 540 - Math.max(u0, 360));   // 13~18개월째 남은 창(360일 단위)
+          if (winLeft > 0) {
+            const c2 = cutAfter(startOfWindow, winLeft);
+            const e2 = c2 < blk.e ? c2 : blk.e;
+            if (startOfWindow < SPECIAL_FROM) {
+              const pre = H.addDays(SPECIAL_FROM, -1) < e2 ? H.addDays(SPECIAL_FROM, -1) : e2;
+              ranges.push({ s: startOfWindow, e: pre, kind: 'leave0', note: `${name} 자녀 13~18개월째이나 2025. 1. 1. 전 기간 → 종전 규정(1년)으로 불산입` });
+              if (e2 >= SPECIAL_FROM) ranges.push({ s: SPECIAL_FROM, e: e2, kind: 'leave', note: `${name} 자녀 1년 6개월 특례 산입(제15조6 단서, 수당규정 제11조의3⑦)` });
+            } else ranges.push({ s: startOfWindow, e: e2, kind: 'leave', note: `${name} 자녀 1년 6개월 특례 산입(제15조6 단서, 수당규정 제11조의3⑦)${c2 < blk.e ? ` — ${H.kdate(c2)}까지` : ''}` });
+            cur = H.addDays(e2, 1);
+          }
+        }
+        if (cur <= blk.e) ranges.push({ s: cur, e: blk.e, kind: 'leave0', note: `${name} 자녀 육아휴직 산입 한도(${half[key] ? '1년 6개월' : '1년'}) 초과분 불산입(제15조6)` });
+        return emitRanges(blk, ranges);
       }
       if (r.k === 'full') return emit(blk, null, `전 기간 산입(${r.ref})${r.check ? ' — ' + r.check : ''}`, '');
       if (r.k === 'days90') {
@@ -216,7 +254,7 @@
     preRows.forEach(p => { if (p.s <= last) out.push({ ...p, e: p.e > last ? last : p.e }); });
     out.sort((a, b) => a.s - b.s);
     const rows = out.filter(r => r.e >= r.s).map(r => ({ start: H.iso(r.s), end: H.iso(r.e), content: r.content, kind: r.kind, rate: '', weekly: '', totalHours: '', mismatch: false, note: r.note }));
-    return { rows, warn, spans };
+    return { rows, warn, spans, half };
   }
 
   async function fromFile(file, opts) {

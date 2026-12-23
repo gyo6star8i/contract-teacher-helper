@@ -83,7 +83,7 @@
   };
 
   /* ---------- 입력 저장/불러오기 (파일로만, 브라우저 저장 안 함) ---------- */
-  const formIds = ['reason', 'date', 'org', 'name', 'cert', 'pos', 'curGrade', 'edu', 'sabeom', 'special', 'sabeomShort', 'extraAdj', 'limit14', 'pre97', 'merge', 'wPos', 'wName', 'cPos', 'cName'];
+  const formIds = ['reason', 'date', 'org', 'name', 'cert', 'pos', 'curGrade', 'edu', 'sabeom', 'special', 'sabeomShort', 'extraAdj', 'limit14', 'pre97', 'merge', 'half1', 'half2', 'wPos', 'wName', 'cPos', 'cName'];
   const getState = () => ({ v: 1, form: Object.fromEntries(formIds.map(id => [id, $('#' + id).type === 'checkbox' ? $('#' + id).checked : $('#' + id).value])), rows });
   function applyState(d) {
     formIds.forEach(id => { if (d.form && id in d.form) { const el = $('#' + id); if (el.type === 'checkbox') el.checked = !!d.form[id]; else el.value = d.form[id]; } });
@@ -289,10 +289,11 @@
   let cands = [];
   let candSource = '', cardSpans = [];
   /* ---------- 인사기록카드 경력(발령사항) ---------- */
-  const cardOpts = () => ({ until: $('#date').value, childOneHalf: $('#childOneHalf').checked });
+  const cardOpts = () => ({ until: $('#date').value, half: { 1: $('#half1').checked, 2: $('#half2').checked } });
   function loadCard(res, from) {
     cands = res.rows.map(c => ({ ...blank(), ...c }));
     candSource = 'card'; cardSpans = res.spans;
+    if (res.half) { if (res.half[1]) $('#half1').checked = true; if (res.half[2]) $('#half2').checked = true; }
     if (/초임|계약제/.test($('#reason').value)) $('#reason').value = '호봉재획정(복직)';
     showCands();
     const n = res.rows.length, lv = res.rows.filter(r => /leave/.test(r.kind)).length;
@@ -305,7 +306,7 @@
   }
   $('#cardBtn').onclick = () => $('#cardFile').click();
   $('#cardFile').onchange = e => { const f = e.target.files[0]; if (f) loadCardFile(f); e.target.value = ''; };
-  $('#childOneHalf').onchange = () => { if (candSource === 'card') $('#status').textContent = '특례 설정을 바꿨습니다. 파일을 다시 불러오면 반영됩니다.'; };
+  ['#half1', '#half2'].forEach(id => { $(id).onchange = () => { if (candSource === 'card') $('#status').textContent = '특례 설정을 바꿨습니다. 파일을 다시 불러오거나 다시 붙여 넣으면 반영됩니다.'; }; });
   $('#runOcr').onclick = async () => {
     const btn = $('#runOcr'); btn.disabled = true;
     $('#status').textContent = '인식 중…';
