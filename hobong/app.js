@@ -26,7 +26,7 @@
       return `<tr data-i="${i}">
         <td><input type="date" data-k="start" value="${esc(r.start)}"></td>
         <td><input type="date" data-k="end" value="${esc(r.end)}"></td>
-        <td><input data-k="content" value="${esc(r.content)}" placeholder="○○초(기간제)"><div class="x" data-x="note">${esc(r.note || '')}</div></td>
+        <td><input data-k="content" value="${esc(r.content)}" placeholder="○○초(기간제)"><input class="noteIn" data-k="note" value="${esc(r.note || '')}" placeholder="(12) 비고" title="호봉획정표 비고란에 들어갈 내용(고칠 수 있음)"><label class="chk notechk" title="끄면 인쇄·PDF·엑셀의 비고란에 나오지 않습니다"><input type="checkbox" data-k="noteOn"${r.noteOn === false ? '' : ' checked'}> 비고 출력</label></td>
         <td><select data-k="kind">${kindOptions}</select><div class="x" data-x="ref"></div></td>
         <td>${g ? '<div class="x" data-x="rate">자동</div><label class="chk" style="font-size:12px"><input type="checkbox" data-k="mismatch"' + (r.mismatch ? ' checked' : '') + '>불일치 80%</label>'
           : `<input type="number" data-k="rate" min="0" max="100" value="${esc(r.rate)}" placeholder="기본">`}</td>
@@ -66,6 +66,9 @@
   }
   $('#addRow').onclick = () => { const p = rows[rows.length - 1]; const r = blank(); if (p && p.end) { const d = H.addDays(H.D(p.end), 1); r.start = H.iso(d); } rows.push(r); renderRows(); };
   $('#addGrad').onclick = () => { rows.push({ ...blank(), kind: 'grad', content: '대학원 석사학위 취득(학칙 최저 수업연한)', note: '입학일부터 2년(학칙상 수업연한) — 경력과 겹치면 유리한 하나만' }); renderRows(); };
+  const setAllNotes = on => { rows.forEach(r => { r.noteOn = on; }); renderRows(); };
+  $('#notesOn').onclick = () => setAllNotes(true);
+  $('#notesOff').onclick = () => setAllNotes(false);
   $('#clearAll').onclick = () => { if (confirm('입력한 경력을 모두 지울까요?')) { rows = []; renderRows(); } };
   $('#sample').onclick = () => {
     $('#reason').value = '호봉재획정'; $('#date').value = '2026-03-01'; $('#cert').value = '0'; $('#edu').value = '16'; $('#sabeom').checked = true;
@@ -158,7 +161,7 @@
     const pd = d => d ? `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}` : '';
     const trs = r.valid.map(v => `<tr><td class="c dt">${pd(v.s)}</td><td class="c dt">${pd(v.e)}</td><td>${esc(v.content)}</td>
       <td class="c">${v.period.y}</td><td class="c">${v.period.m}</td><td class="c">${v.period.d}</td><td class="c">${v.ratePct}%</td>
-      <td class="c">${v.used.y}</td><td class="c">${v.used.m}</td><td class="c">${v.used.d}</td><td style="font-size:8.5pt;line-height:1.25">${esc([v.usedD === 0 && v.factor > 0 ? '중복 기간(유리한 경력만 인정)' : '', v.kind === 'gangsa' ? v.notes.join(', ') : '', v.note].filter(Boolean).join(' '))}</td></tr>`).join('');
+      <td class="c">${v.used.y}</td><td class="c">${v.used.m}</td><td class="c">${v.used.d}</td><td style="font-size:8.5pt;line-height:1.25">${v.src.noteOn === false ? '' : esc([v.usedD === 0 && v.factor > 0 ? '중복 기간(유리한 경력만 인정)' : '', v.kind === 'gangsa' ? v.notes.join(', ') : '', v.note].filter(Boolean).join(' '))}</td></tr>`).join('');
     // 복직 재획정: (13)계 바로 위에 '복직' 줄(부터 칸에 복직일=획정일, 나머지 빈칸)
     const bok = /복직/.test($('#reason').value) && r.at;
     const bokTr = bok ? `<tr><td class="c dt">${pd(r.at)}</td><td></td><td>복직</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>` : '';

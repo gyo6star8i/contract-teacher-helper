@@ -124,7 +124,7 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
       sh.set(`H${row}`, { f: `IF(D${row}="","",INT(M${row}/360))`, v: x ? x.used.y : '', s: S.num });
       sh.set(`I${row}`, { f: `IF(D${row}="","",INT(MOD(M${row},360)/30))`, v: x ? x.used.m : '', s: S.num });
       sh.set(`J${row}`, { f: `IF(D${row}="","",MOD(M${row},30))`, v: x ? x.used.d : '', s: S.num });
-      const note = x ? [x.usedD !== plain ? '중복기간 제외' : '', x.kind === 'gangsa' ? x.notes.join(', ') : '', x.note].filter(Boolean).join(' ') : '';
+      const note = x && x.src && x.src.noteOn === false ? '' : x ? [x.usedD !== plain ? '중복기간 제외' : '', x.kind === 'gangsa' ? x.notes.join(', ') : '', x.note].filter(Boolean).join(' ') : '';
       sh.set(`K${row}`, { v: note, s: S.leftIn });
     }
     if (info.returnDate) {   // 복직 재획정: (13)계 바로 위 줄에 복직일·'복직'만 기록(계산에는 영향 없음)
